@@ -67,7 +67,7 @@ export default function Hero() {
           src={img.heroMain}
           alt="Model wearing elegant mint green heels on white marble"
           className="h-full w-full object-cover object-center"
-          fetchPriority="high"
+          loading="eager"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-mint-dark/85 via-mint-dark/45 to-mint-dark/10" />
         <div className="absolute inset-0 bg-gradient-to-t from-mint-dark/70 via-transparent to-mint-dark/30" />

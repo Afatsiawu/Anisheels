@@ -12,69 +12,93 @@ import {
   Download,
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
-import { supabase, type OrderRow, type OrderItemRow } from '../lib/supabase';
-
-type LoadedOrder = {
-  order: OrderRow;
-  items: OrderItemRow[];
-};
+import { fetchOrder, type LoadedOrder } from '../lib/orders';
 
 export default function OrderConfirmation() {
   const { orderNumber } = useParams<{ orderNumber: string }>();
   const location = useLocation();
-  // `passedEmail` is currently unused; keep location state extraction
-  // for future behavior without failing lint.
-  void (location.state as { email?: string } | null)?.email;
+  const passedEmail = (location.state as { email?: string } | null)?.email;
+  let storedEmail: string | null = null;
+  if (orderNumber) {
+    try {
+      storedEmail = sessionStorage.getItem(`anisheels-order-email:${orderNumber}`);
+    } catch {
+      storedEmail = null;
+    }
+  }
+  const initialEmail = passedEmail ?? storedEmail ?? '';
 
   const cardRef = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<LoadedOrder | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [email, setEmail] = useState(initialEmail);
+  const [loading, setLoading] = useState(Boolean(initialEmail));
+  const [lookingUp, setLookingUp] = useState(false);
   const [error, setError] = useState('');
+  const [downloadError, setDownloadError] = useState('');
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     let active = true;
-    (async () => {
-      if (!orderNumber) {
-        setError('No order number provided.');
-        setLoading(false);
-        return;
-      }
-      try {
-        const { data: order, error: oErr } = await supabase
-          .from('orders')
-          .select('*')
-          .eq('order_number', orderNumber)
-          .maybeSingle();
+    setData(null);
+    setError('');
+    setDownloadError('');
+    if (!orderNumber) {
+      setError('No order number provided.');
+      setLoading(false);
+      return;
+    }
+    if (!initialEmail) {
+      setLoading(false);
+      return;
+    }
 
-        if (oErr) throw oErr;
-        if (!order) {
-          setError("We couldn't find this order.");
-          setLoading(false);
+    setLoading(true);
+    fetchOrder(orderNumber, initialEmail)
+      .then((result) => {
+        if (!active) return;
+        if (!result) {
+          setError("We couldn't find an order matching that email.");
           return;
         }
-
-        const { data: items, error: iErr } = await supabase
-          .from('order_items')
-          .select('*')
-          .eq('order_id', order.id);
-
-        if (iErr) throw iErr;
-        if (active) {
-          setData({ order: order as OrderRow, items: (items ?? []) as OrderItemRow[] });
-          setLoading(false);
-        }
-      } catch (e) {
+        setData(result);
+      })
+      .catch((e) => {
         if (active) {
           setError(e instanceof Error ? e.message : 'Failed to load order.');
-          setLoading(false);
         }
-      }
-    })();
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
     return () => {
       active = false;
     };
-  }, [orderNumber]);
+  }, [orderNumber, initialEmail]);
+
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orderNumber || !email.trim()) return;
+    setLookingUp(true);
+    setError('');
+    try {
+      const result = await fetchOrder(orderNumber, email.trim());
+      if (!result) {
+        setError("We couldn't find an order matching that email.");
+        return;
+      }
+      try {
+        sessionStorage.setItem(`anisheels-order-email:${orderNumber}`, email.trim());
+      } catch {
+        // The order remains viewable when browser storage is unavailable.
+      }
+      setData(result);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load order.');
+    } finally {
+      setLookingUp(false);
+    }
+  };
 
   const handleDownloadCard = async () => {
     if (!cardRef.current) return;
@@ -83,6 +107,7 @@ export default function OrderConfirmation() {
       const canvas = await html2canvas(cardRef.current, {
         backgroundColor: '#ffffff',
         scale: 2,
+        useCORS: true,
         logging: false,
       });
       const link = document.createElement('a');
@@ -93,7 +118,7 @@ export default function OrderConfirmation() {
       document.body.removeChild(link);
     } catch (e) {
       console.error('Failed to download card:', e);
-      setError('Failed to download order card. Please try again.');
+      setDownloadError('Failed to download order card. Please try again.');
     } finally {
       setDownloading(false);
     }
@@ -108,18 +133,38 @@ export default function OrderConfirmation() {
     );
   }
 
-  if (error || !data) {
+  if (!data) {
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center gap-6 px-6 text-center">
         <AlertCircle size={40} className="text-gold" />
         <div>
           <h1 className="font-heading text-3xl font-bold text-ink">
-            {error || 'Order not found'}
+            {error || 'Verify your order'}
           </h1>
           <p className="mt-2 font-body text-sm text-ink/55">
-            If you believe this is an error, contact care@anisheels.com.
+            {error || 'Enter the email used at checkout to view this order.'}
           </p>
         </div>
+        {orderNumber && (
+          <form onSubmit={handleLookup} className="flex w-full max-w-sm flex-col gap-3">
+            <label htmlFor="order-email" className="text-left font-btn text-[11px] uppercase tracking-[0.16em] text-ink/60">
+              Email Address
+            </label>
+            <input
+              id="order-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-2xl border border-mint/30 bg-white px-4 py-3 font-body text-sm text-ink outline-none focus:border-mint-dark"
+              placeholder="you@example.com"
+            />
+            <button type="submit" disabled={lookingUp} className="btn-primary w-full disabled:opacity-60">
+              {lookingUp ? 'Loading…' : 'View Order'}
+            </button>
+          </form>
+        )}
         <Link to="/shop" className="btn-primary">
           Back to Shop
         </Link>
@@ -187,9 +232,7 @@ export default function OrderConfirmation() {
           >
             {isCancelled
               ? 'This order has been cancelled and no longer active for delivery.'
-              : `Your order is ${formatStatus(order.status)}. A receipt is on its way to `}
-            {!isCancelled && <span className="font-semibold">{order.email}</span>}
-            {!isCancelled && '.'}
+              : `Your order is ${formatStatus(order.status)}. Save your order number for tracking.`}
           </motion.p>
           <motion.div
             className="mx-auto mt-6 inline-flex items-center gap-2 rounded-full bg-white/70 px-5 py-2.5 font-btn text-xs font-semibold uppercase tracking-[0.18em] text-mint-dark backdrop-blur"
@@ -304,6 +347,7 @@ export default function OrderConfirmation() {
             </h2>
 
             <button
+              type="button"
               onClick={handleDownloadCard}
               disabled={downloading}
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-mint/30 bg-mint-light/50 px-4 py-2.5 font-body text-sm font-semibold text-mint-dark transition hover:bg-mint-light disabled:opacity-50"
@@ -311,6 +355,9 @@ export default function OrderConfirmation() {
               <Download size={16} strokeWidth={2} />
               {downloading ? 'Downloading…' : 'Download as PNG'}
             </button>
+            {downloadError && (
+              <p className="mt-2 font-body text-xs text-red-500">{downloadError}</p>
+            )}
 
             <div className="mt-5 space-y-2 font-body text-sm">
               <Row label="Order number" value={order.order_number} />
@@ -320,6 +367,16 @@ export default function OrderConfirmation() {
                 label="Status"
                 value={isCancelled ? 'Cancelled' : formatStatus(order.status)}
                 valueClass={isCancelled ? 'text-red-600 font-semibold' : 'text-mint-dark font-semibold'}
+              />
+              <Row
+                label="Payment"
+                value={
+                  order.payment_method === 'card'
+                    ? 'Card (demo)'
+                    : order.payment_method === 'mobile_money'
+                      ? 'Mobile Money (demo)'
+                      : 'Pay on Delivery'
+                }
               />
             </div>
 
@@ -369,7 +426,7 @@ export default function OrderConfirmation() {
 
             <div className="flex items-baseline justify-between">
               <span className="font-btn text-xs uppercase tracking-[0.18em] text-ink/70">
-                Total Paid
+                Order Total
               </span>
               <span className="font-heading text-3xl font-bold text-mint-dark">
                 GHS {Number(order.total).toLocaleString()}

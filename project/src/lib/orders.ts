@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { supabase, type OrderItemRow, type OrderRow } from './supabase';
 import type { CartItem } from '../context/CartContext';
 import type { PromoCode } from './promo';
 
@@ -13,74 +13,66 @@ export type ShippingInfo = {
   notes: string;
 };
 
+export type PaymentMethod = 'card' | 'mobile_money' | 'cod';
+
 export type PlaceOrderInput = {
   shipping: ShippingInfo;
   items: CartItem[];
-  subtotal: number;
-  shippingCost: number;
-  discount: number;
-  total: number;
   promo: PromoCode | null;
+  paymentMethod: PaymentMethod;
 };
 
 export type PlaceOrderResult = {
   orderNumber: string;
   orderId: string;
+  subtotal: number;
+  shipping: number;
+  discount: number;
+  total: number;
 };
 
-function generateOrderNumber(): string {
-  const d = new Date();
-  const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `ANI-${ymd}-${rand}`;
-}
+export type LoadedOrder = {
+  order: OrderRow;
+  items: OrderItemRow[];
+};
 
 export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult> {
-  const orderNumber = generateOrderNumber();
-
-  const { data: order, error: orderError } = await supabase
-    .from('orders')
-    .insert({
-      order_number: orderNumber,
-      email: input.shipping.email,
-      full_name: input.shipping.fullName,
-      phone: input.shipping.phone,
-      address: input.shipping.address,
-      city: input.shipping.city,
-      region: input.shipping.region || null,
-      country: input.shipping.country,
-      notes: input.shipping.notes || null,
-      subtotal: input.subtotal,
-      shipping: input.shippingCost,
-      discount: input.discount,
-      total: input.total,
+  const { data, error } = await supabase.rpc('place_order', {
+    payload: {
+      shipping: {
+        email: input.shipping.email,
+        full_name: input.shipping.fullName,
+        phone: input.shipping.phone,
+        address: input.shipping.address,
+        city: input.shipping.city,
+        region: input.shipping.region,
+        country: input.shipping.country,
+        notes: input.shipping.notes,
+      },
+      items: input.items.map((item) => ({
+        product_id: item.id,
+        quantity: item.quantity,
+        size: item.size,
+      })),
       promo_code: input.promo?.code ?? null,
-      status: 'pending',
-    })
-    .select('id, order_number')
-    .single();
+      payment_method: input.paymentMethod,
+    },
+  });
 
-  if (orderError || !order) {
-    throw new Error(orderError?.message ?? 'Failed to create order');
-  }
+  if (error) throw error;
+  if (!data) throw new Error('Failed to create order');
+  return data as PlaceOrderResult;
+}
 
-  const lineItems = input.items.map((i) => ({
-    order_id: order.id,
-    product_id: i.id,
-    name: i.name,
-    image: i.image,
-    price: i.price,
-    quantity: i.quantity,
-    size: i.size,
-  }));
+export async function fetchOrder(
+  orderNumber: string,
+  email: string
+): Promise<LoadedOrder | null> {
+  const { data, error } = await supabase.rpc('get_order', {
+    p_order_number: orderNumber,
+    p_email: email,
+  });
 
-  const { error: itemsError } = await supabase
-    .from('order_items')
-    .insert(lineItems);
-
-  if (itemsError) {
-    throw new Error(itemsError.message);
-  }
-
-  return { orderNumber: order.order_number, orderId: order.id };
+  if (error) throw error;
+  return data as LoadedOrder | null;
 }

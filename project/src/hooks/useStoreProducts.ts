@@ -3,7 +3,6 @@ import {
   fetchStoreProducts,
   type StoreProduct,
 } from '../lib/products';
-import { seedProductsIfEmpty } from '../lib/seed';
 import {
   products as staticProducts,
   bestSellers as staticBest,
@@ -11,22 +10,21 @@ import {
   type Product,
 } from '../data/store';
 
-// Loads products from Supabase (seeding the table from the static catalog on
-// first run). Falls back to the static catalog if the DB is unreachable so
-// the storefront always renders.
+// Falls back to the static catalog only when the database is unreachable.
 export function useStoreProducts() {
   const [all, setAll] = useState<StoreProduct[] | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        await seedProductsIfEmpty();
         const rows = await fetchStoreProducts();
         if (active) setAll(rows);
       } catch {
-        // Fall back to static data merged & deduped by name
         if (active) setAll(null);
+      } finally {
+        if (active) setLoading(false);
       }
     })();
     return () => {
@@ -70,5 +68,5 @@ export function useStoreProducts() {
       : staticFallback.filter((p) => p.badge === 'New')
   ).slice(0, 4);
 
-  return { all: db, featured, bestSellers, newArrivals, loading: all === null };
+  return { all: db, featured, bestSellers, newArrivals, loading };
 }

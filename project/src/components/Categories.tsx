@@ -42,7 +42,7 @@ export default function Categories() {
               transition={{ duration: 0.6, delay: (i % 3) * 0.1 }}
             >
               <Link
-                to="/shop"
+                to={`/shop?category=${encodeURIComponent(c.name)}`}
                 className="group relative block aspect-[4/5] overflow-hidden rounded-4xl shadow-soft ring-1 ring-mint-dark/5 transition-all duration-500 hover:shadow-luxe"
               >
                 <img

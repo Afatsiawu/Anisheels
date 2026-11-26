@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -13,8 +13,12 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { validatePromo, type PromoCode } from '../lib/promo';
-import { placeOrder, type ShippingInfo } from '../lib/orders';
+import { calculateTotals, loadPromo, savePromo, validatePromo, type PromoCode } from '../lib/promo';
+import {
+  placeOrder,
+  type PaymentMethod,
+  type ShippingInfo,
+} from '../lib/orders';
 
 const countries = ['Ghana', 'Nigeria', 'United Kingdom', 'United States', 'United Arab Emirates', 'Kenya', 'South Africa', 'Other'];
 
@@ -47,33 +51,38 @@ function validate(form: ShippingInfo): FormErrors {
 export default function Checkout() {
   const { items, subtotal, clear } = useCart();
   const navigate = useNavigate();
+  const location = useLocation();
+  const passedPromo = (location.state as { promo?: PromoCode | null } | null)?.promo;
 
   const [form, setForm] = useState<ShippingInfo>(initialForm);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [promoInput, setPromoInput] = useState('');
-  const [promo, setPromo] = useState<PromoCode | null>(null);
+  const [promoInput, setPromoInput] = useState(() => (passedPromo ?? loadPromo())?.code ?? '');
+  const [promo, setPromo] = useState<PromoCode | null>(() => passedPromo ?? loadPromo());
   const [promoError, setPromoError] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'mobile' | 'cod'>('card');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
-  const discount = promo
-    ? promo.type === 'percent'
-      ? (subtotal * promo.value) / 100
-      : Math.min(promo.value, subtotal)
-    : 0;
-  const shippingCost = subtotal >= 300 ? 0 : 30;
-  const total = Math.max(0, subtotal - discount + shippingCost);
+  const { discount, shippingCost, total } = calculateTotals(subtotal, promo);
 
   const applyPromo = () => {
     const found = validatePromo(promoInput);
     if (!found) {
       setPromoError("That code isn't valid.");
       setPromo(null);
+      savePromo(null);
       return;
     }
     setPromoError('');
     setPromo(found);
+    savePromo(found);
+  };
+
+  const removePromo = () => {
+    setPromo(null);
+    setPromoInput('');
+    setPromoError('');
+    savePromo(null);
   };
 
   const update = (field: keyof ShippingInfo, value: string) => {
@@ -100,15 +109,21 @@ export default function Checkout() {
       const result = await placeOrder({
         shipping: form,
         items,
-        subtotal,
-        shippingCost,
-        discount,
-        total,
         promo,
+        paymentMethod,
       });
+      try {
+        sessionStorage.setItem(
+          `anisheels-order-email:${result.orderNumber}`,
+          form.email
+        );
+      } catch {
+        // The confirmation page can still use navigation state.
+      }
       clear();
+      savePromo(null);
       navigate(`/order/${result.orderNumber}`, {
-        state: { email: form.email, total },
+        state: { email: form.email, total: result.total },
       });
     } catch (err) {
       setSubmitError(
@@ -356,7 +371,7 @@ export default function Checkout() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {[
                   { id: 'card', label: 'Card', desc: 'Visa · Mastercard', Icon: CreditCard },
-                  { id: 'mobile', label: 'Mobile Money', desc: 'MTN · Vodafone', Icon: Phone2Icon },
+                  { id: 'mobile_money', label: 'Mobile Money', desc: 'MTN · Telecel', Icon: Phone2Icon },
                   { id: 'cod', label: 'Pay on Delivery', desc: 'Cash at door', Icon: Truck },
                 ].map((m) => (
                   <button
@@ -404,7 +419,7 @@ export default function Checkout() {
                   </div>
                 </div>
               )}
-              {paymentMethod === 'mobile' && (
+              {paymentMethod === 'mobile_money' && (
                 <div className="mt-5">
                   <label className="mb-1.5 block font-btn text-[11px] uppercase tracking-[0.16em] text-ink/60">
                     Mobile Money Number
@@ -416,7 +431,7 @@ export default function Checkout() {
                     disabled
                   />
                   <p className="mt-1.5 font-body text-[11px] text-ink/45">
-                    You'll receive a payment prompt on confirmation.
+                    Demo only — no payment prompt is sent.
                   </p>
                 </div>
               )}
@@ -472,13 +487,22 @@ export default function Checkout() {
               {/* Promo */}
               <div className="mt-5 border-t border-mint/15 pt-5">
                 {promo ? (
-                  <div className="flex items-center justify-between rounded-2xl bg-mint-light px-4 py-2.5">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl bg-mint-light px-4 py-2.5">
                     <span className="font-btn text-xs font-semibold text-mint-dark">
                       {promo.code} applied
                     </span>
-                    <span className="font-body text-xs text-gold">
-                      − GHS {discount.toLocaleString()}
-                    </span>
+                    <div className="flex items-center gap-3">
+                      <span className="font-body text-xs text-gold">
+                        − GHS {discount.toLocaleString()}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={removePromo}
+                        className="font-btn text-[10px] uppercase tracking-[0.12em] text-mint-dark/60 transition hover:text-red-500"
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div className="flex gap-2">
@@ -564,8 +588,8 @@ export default function Checkout() {
               </button>
 
               <p className="mt-4 flex items-center justify-center gap-1.5 font-body text-[11px] text-ink/50">
-                <ShieldCheck size={13} className="text-mint-dark" /> Secure,
-                encrypted checkout
+                <ShieldCheck size={13} className="text-mint-dark" /> Demo checkout —
+                no payment is processed
               </p>
             </div>
           </aside>

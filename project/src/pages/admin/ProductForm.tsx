@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -99,20 +99,30 @@ export default function ProductForm({ mode }: { mode: 'create' | 'edit' }) {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingHover, setUploadingHover] = useState(false);
 
-  // Load existing product in edit mode
-  if (mode === 'edit' && !loaded) {
+  useEffect(() => {
+    if (mode !== 'edit') return;
+    let active = true;
+    setLoaded(false);
+    setError('');
     fetchAllProductsAdmin()
       .then((rows) => {
+        if (!active) return;
         const found = rows.find((r) => r.id === parseInt(id ?? '0', 10));
         if (found) setForm(toForm(found));
         else setError('Product not found.');
-        setLoaded(true);
       })
       .catch((e) => {
-        setError(e instanceof Error ? e.message : 'Failed to load product.');
-        setLoaded(true);
+        if (active) {
+          setError(e instanceof Error ? e.message : 'Failed to load product.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoaded(true);
       });
-  }
+    return () => {
+      active = false;
+    };
+  }, [mode, id]);
 
   const update = (field: keyof FormState, value: string | boolean) => {
     setForm((f) => ({ ...f, [field]: value }));

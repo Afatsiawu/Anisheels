@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X, Star, ShoppingBag, Minus, Plus, Check } from 'lucide-react';
 import { useCart } from '../context/CartContext';
@@ -16,6 +16,12 @@ export default function QuickView({ product, onClose }: Props) {
   const [size, setSize] = useState('38');
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
+
+  useEffect(() => {
+    setSize('38');
+    setQty(1);
+    setAdded(false);
+  }, [product?.id]);
 
   const handleAdd = () => {
     if (!product) return;
@@ -40,7 +46,7 @@ export default function QuickView({ product, onClose }: Props) {
           />
           <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
             <motion.div
-              className="relative grid w-full max-w-3xl grid-cols-1 overflow-hidden rounded-4xl bg-cream shadow-luxe sm:grid-cols-2"
+              className="relative grid max-h-[calc(100dvh-2rem)] w-full max-w-3xl grid-cols-1 overflow-y-auto rounded-4xl bg-cream shadow-luxe sm:grid-cols-2"
               initial={{ opacity: 0, scale: 0.92, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.92, y: 20 }}
@@ -153,7 +159,7 @@ export default function QuickView({ product, onClose }: Props) {
                     <button
                       type="button"
                       aria-label="Increase quantity"
-                      onClick={() => setQty((q) => q + 1)}
+                      onClick={() => setQty((q) => Math.min(99, q + 1))}
                       className="grid h-8 w-8 place-items-center rounded-full bg-mint-light text-mint-dark transition hover:bg-mint hover:text-white"
                     >
                       <Plus size={14} strokeWidth={2} />

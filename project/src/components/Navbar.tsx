@@ -5,11 +5,11 @@ import {
   Search,
   Heart,
   ShoppingBag,
-  User,
   Menu,
   X,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 
 const navLinks = [
   { label: 'Home', to: '/' },
@@ -21,18 +21,12 @@ const navLinks = [
   { label: 'Contact', to: '/#contact' },
 ];
 
-const icons = [
-  { Icon: Search, label: 'Search' },
-  { Icon: Heart, label: 'Wishlist' },
-  { Icon: ShoppingBag, label: 'Cart' },
-  { Icon: User, label: 'Account' },
-];
-
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const { count, open: openCart } = useCart();
+  const { ids: wishlistIds } = useWishlist();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -131,16 +125,25 @@ export default function Navbar() {
                 ? 'border-mint-dark/10 bg-white/70'
                 : 'border-white/15 bg-white/5 backdrop-blur-sm'
             }`}>
-              {icons.slice(0, 2).map(({ Icon, label }) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-label={label}
-                  className="grid h-10 w-10 place-items-center rounded-full transition-all hover:bg-mint-light hover:text-mint-dark"
-                >
-                  <Icon size={18} strokeWidth={1.8} />
-                </button>
-              ))}
+              <Link
+                to="/shop?focus=search"
+                aria-label="Search"
+                className="grid h-10 w-10 place-items-center rounded-full transition-all hover:bg-mint-light hover:text-mint-dark"
+              >
+                <Search size={18} strokeWidth={1.8} />
+              </Link>
+              <Link
+                to="/shop?filter=wishlist"
+                aria-label={`Wishlist, ${wishlistIds.length} items`}
+                className="relative grid h-10 w-10 place-items-center rounded-full transition-all hover:bg-mint-light hover:text-mint-dark"
+              >
+                <Heart size={18} strokeWidth={1.8} />
+                {wishlistIds.length > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-0.5 font-btn text-[9px] font-bold text-mint-dark">
+                    {wishlistIds.length}
+                  </span>
+                )}
+              </Link>
             </div>
 
             <button
@@ -164,18 +167,6 @@ export default function Navbar() {
                   {count}
                 </motion.span>
               )}
-            </button>
-
-            <button
-              type="button"
-              aria-label="Account"
-              className={`grid h-11 w-11 place-items-center rounded-full border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(35,73,59,0.12)] ${
-                scrolled || !overHero
-                  ? 'border-mint-dark/10 bg-white/80 text-ink hover:border-mint-dark/20 hover:text-mint-dark'
-                  : 'border-white/15 bg-white/10 text-white hover:bg-white/20'
-              }`}
-            >
-              <User size={18} strokeWidth={1.8} />
             </button>
 
             <button
@@ -247,15 +238,27 @@ export default function Navbar() {
 
               <div className="mt-auto border-t border-mint/20 px-6 py-6">
                 <div className="flex items-center justify-between">
-                  {icons.slice(0, 2).map(({ Icon, label }) => (
-                    <button
-                      key={label}
-                      aria-label={label}
-                      className="grid h-11 w-11 place-items-center rounded-full bg-white text-mint-dark shadow-soft transition hover:bg-mint-dark hover:text-white"
-                    >
-                      <Icon size={18} strokeWidth={1.7} />
-                    </button>
-                  ))}
+                  <Link
+                    to="/shop?focus=search"
+                    aria-label="Search"
+                    onClick={() => setOpen(false)}
+                    className="grid h-11 w-11 place-items-center rounded-full bg-white text-mint-dark shadow-soft transition hover:bg-mint-dark hover:text-white"
+                  >
+                    <Search size={18} strokeWidth={1.7} />
+                  </Link>
+                  <Link
+                    to="/shop?filter=wishlist"
+                    aria-label={`Wishlist, ${wishlistIds.length} items`}
+                    onClick={() => setOpen(false)}
+                    className="relative grid h-11 w-11 place-items-center rounded-full bg-white text-mint-dark shadow-soft transition hover:bg-mint-dark hover:text-white"
+                  >
+                    <Heart size={18} strokeWidth={1.7} />
+                    {wishlistIds.length > 0 && (
+                      <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-0.5 font-btn text-[9px] font-bold text-mint-dark">
+                        {wishlistIds.length}
+                      </span>
+                    )}
+                  </Link>
                   <button
                     type="button"
                     aria-label={`Cart, ${count} items`}
@@ -271,13 +274,6 @@ export default function Navbar() {
                         {count}
                       </span>
                     )}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Account"
-                    className="grid h-11 w-11 place-items-center rounded-full bg-white text-mint-dark shadow-soft transition hover:bg-mint-dark hover:text-white"
-                  >
-                    <User size={18} strokeWidth={1.7} />
                   </button>
                 </div>
                 <p className="mt-5 font-btn text-[10px] uppercase tracking-[0.25em] text-ink/40">

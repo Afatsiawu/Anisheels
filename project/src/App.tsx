@@ -9,6 +9,7 @@ import CartDrawer from './components/CartDrawer';
 import ProtectedRoute from './components/ProtectedRoute';
 import { CartProvider } from './context/CartContext';
 import { QuickViewProvider } from './context/QuickViewContext';
+import { WishlistProvider } from './context/WishlistContext';
 import { AdminProvider } from './context/AdminContext';
 import Home from './pages/Home';
 
@@ -17,6 +18,8 @@ const ProductPage = lazy(() => import('./pages/ProductPage'));
 const Cart = lazy(() => import('./pages/Cart'));
 const Checkout = lazy(() => import('./pages/Checkout'));
 const OrderConfirmation = lazy(() => import('./pages/OrderConfirmation'));
+const InfoPage = lazy(() => import('./pages/InfoPage'));
+const OrderLookup = lazy(() => import('./pages/OrderLookup'));
 const AdminLogin = lazy(() => import('./pages/admin/AdminLogin'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const AdminProducts = lazy(() => import('./pages/admin/AdminProducts'));
@@ -49,7 +52,8 @@ function App() {
       <AdminProvider>
         <CartProvider>
           <QuickViewProvider>
-            <AnimatePresence mode="wait">
+            <WishlistProvider>
+              <AnimatePresence mode="wait">
               <Routes>
                 {/* Storefront routes (with navbar + footer) */}
                 <Route
@@ -106,6 +110,27 @@ function App() {
                     <StoreShell>
                       <Suspense fallback={<PageLoader />}>
                         <OrderConfirmation />
+                      </Suspense>
+                    </StoreShell>
+                  }
+                />
+
+                <Route
+                  path="/info/:topic"
+                  element={
+                    <StoreShell>
+                      <Suspense fallback={<PageLoader />}>
+                        <InfoPage />
+                      </Suspense>
+                    </StoreShell>
+                  }
+                />
+                <Route
+                  path="/track-order"
+                  element={
+                    <StoreShell>
+                      <Suspense fallback={<PageLoader />}>
+                        <OrderLookup />
                       </Suspense>
                     </StoreShell>
                   }
@@ -168,6 +193,7 @@ function App() {
                 <Route path="*" element={<StoreShell><Home /></StoreShell>} />
               </Routes>
             </AnimatePresence>
+            </WishlistProvider>
           </QuickViewProvider>
         </CartProvider>
       </AdminProvider>

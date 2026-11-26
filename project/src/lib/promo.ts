@@ -15,3 +15,41 @@ export const promoCodes: Record<string, PromoCode> = {
 export function validatePromo(code: string): PromoCode | null {
   return promoCodes[code.toUpperCase().trim()] ?? null;
 }
+
+const promoStorageKey = 'anisheels-promo';
+
+export function loadPromo(): PromoCode | null {
+  try {
+    const code = sessionStorage.getItem(promoStorageKey);
+    return code ? validatePromo(code) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePromo(promo: PromoCode | null) {
+  try {
+    if (promo) sessionStorage.setItem(promoStorageKey, promo.code);
+    else sessionStorage.removeItem(promoStorageKey);
+  } catch {
+    return;
+  }
+}
+
+export function calculateTotals(subtotal: number, promo: PromoCode | null) {
+  const shippingCost = subtotal >= 300 || subtotal === 0 ? 0 : 30;
+  const discount =
+    !promo || subtotal === 0
+      ? 0
+      : promo.code === 'FREESHIP'
+        ? shippingCost
+        : promo.type === 'percent'
+          ? Math.round(subtotal * promo.value) / 100
+          : Math.min(promo.value, subtotal);
+
+  return {
+    discount: Math.round(discount * 100) / 100,
+    shippingCost,
+    total: Math.round((subtotal - discount + shippingCost) * 100) / 100,
+  };
+}

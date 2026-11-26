@@ -1,66 +1,47 @@
 import { Link } from 'react-router-dom';
-import {
-  Instagram,
-  Facebook,
-  Mail,
-  Phone,
-  MapPin,
-  ArrowRight,
-} from 'lucide-react';
-
-// Pinterest & TikTok aren't in lucide; use simple inline SVGs
-const PinterestIcon = ({ size = 18 }: { size?: number }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.7"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M12 2a10 10 0 0 0-3.6 19.3c-.1-.8-.2-2 0-2.9l1.2-5s-.3-.6-.3-1.5c0-1.4.8-2.4 1.8-2.4.9 0 1.3.6 1.3 1.4 0 .9-.5 2.2-.8 3.4-.2.9.5 1.7 1.4 1.7 1.7 0 2.9-2.2 2.9-4.7 0-1.9-1.3-3.4-3.7-3.4-2.7 0-4.4 2-4.4 4.3 0 .8.2 1.3.6 1.8.2.2.2.3.1.5l-.2.9c-.1.3-.3.4-.6.2-1.2-.5-1.8-1.9-1.8-3.4 0-2.5 2.1-5.5 6.4-5.5 3.4 0 5.6 2.5 5.6 5.1 0 3.5-2 6.1-4.9 6.1-1 0-1.9-.5-2.2-1.1l-.6 2.4c-.2.8-.7 1.7-1 2.3A10 10 0 1 0 12 2Z" />
-  </svg>
-);
-
-const TikTokIcon = ({ size = 18 }: { size?: number }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    aria-hidden="true"
-  >
-    <path d="M16.5 3c.3 2.1 1.5 3.6 3.5 3.9v2.6c-1.2.1-2.3-.2-3.5-.8v5.6c0 3.4-2.5 5.7-5.6 5.7-2.8 0-5-2.1-5-4.9 0-3 2.4-5.1 5.4-4.8v2.8c-.4-.1-.8-.2-1.2-.2-1.2 0-2.1.9-2.1 2.1 0 1.2.9 2 2.1 2 1.3 0 2.2-.9 2.2-2.5V3h2.7Z" />
-  </svg>
-);
+import { Mail, Phone, MapPin, ArrowRight } from 'lucide-react';
 
 const columns = [
   {
     title: 'Shop',
-    links: ['New Arrivals', 'Best Sellers', 'Classic Heels', 'Wedding Heels', 'Limited Edition'],
+    links: [
+      { label: 'New Arrivals', to: '/shop?filter=new' },
+      { label: 'Best Sellers', to: '/shop?filter=best' },
+      { label: 'Classic Heels', to: `/shop?category=${encodeURIComponent('Classic Heels')}` },
+      { label: 'Wedding Heels', to: `/shop?category=${encodeURIComponent('Wedding Heels')}` },
+      { label: 'Limited Edition', to: `/shop?category=${encodeURIComponent('Limited Edition')}` },
+    ],
   },
   {
     title: 'Collections',
-    links: ['Luxury Collection', 'Party Edit', 'Office Essentials', 'Bridal Boutique', 'Gift Cards'],
+    links: [
+      { label: 'Luxury Collection', to: `/shop?category=${encodeURIComponent('Luxury Collection')}` },
+      { label: 'Party Heels', to: `/shop?category=${encodeURIComponent('Party Heels')}` },
+      { label: 'Office Heels', to: `/shop?category=${encodeURIComponent('Office Heels')}` },
+      { label: 'Wedding Boutique', to: `/shop?category=${encodeURIComponent('Wedding Heels')}` },
+      { label: 'Gift Cards', to: '/info/gift-cards' },
+    ],
   },
   {
     title: 'Customer Care',
-    links: ['Returns', 'Shipping Info', 'Size Guide', 'FAQs', 'Track Order'],
+    links: [
+      { label: 'Returns', to: '/info/returns' },
+      { label: 'Shipping Info', to: '/info/shipping' },
+      { label: 'Size Guide', to: '/info/size-guide' },
+      { label: 'FAQs', to: '/info/faqs' },
+      { label: 'Track Order', to: '/track-order' },
+    ],
   },
   {
     title: 'Company',
-    links: ['About Us', 'Sustainability', 'Press', 'Careers', 'Privacy Policy'],
+    links: [
+      { label: 'About Us', to: '/#about' },
+      { label: 'Sustainability', to: '/info/sustainability' },
+      { label: 'Press', to: '/info/press' },
+      { label: 'Careers', to: '/info/careers' },
+      { label: 'Privacy Policy', to: '/info/privacy' },
+    ],
   },
-];
-
-const socials = [
-  { Icon: Instagram, label: 'Instagram', href: 'https://instagram.com' },
-  { Icon: Facebook, label: 'Facebook', href: 'https://facebook.com' },
-  { Icon: PinterestIcon, label: 'Pinterest', href: 'https://pinterest.com' },
-  { Icon: TikTokIcon, label: 'TikTok', href: 'https://tiktok.com' },
 ];
 
 export default function Footer() {
@@ -100,20 +81,6 @@ export default function Footer() {
               </p>
             </div>
 
-            <div className="mt-6 flex gap-3">
-              {socials.map(({ Icon, label, href }) => (
-                <a
-                  key={label}
-                  href={href}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  aria-label={label}
-                  className="grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white transition-all hover:scale-110 hover:bg-gold hover:text-mint-dark"
-                >
-                  <Icon size={17} />
-                </a>
-              ))}
-            </div>
           </div>
 
           {/* Link columns */}
@@ -124,13 +91,13 @@ export default function Footer() {
                   {col.title}
                 </h4>
                 <ul className="mt-5 space-y-3">
-                  {col.links.map((l) => (
-                    <li key={l}>
+                  {col.links.map((link) => (
+                    <li key={link.label}>
                       <Link
-                        to="/shop"
+                        to={link.to}
                         className="group inline-flex items-center gap-1 font-body text-sm text-white/70 transition-colors hover:text-white"
                       >
-                        <span>{l}</span>
+                        <span>{link.label}</span>
                         <ArrowRight
                           size={12}
                           className="opacity-0 transition-all group-hover:translate-x-1 group-hover:opacity-100"
@@ -153,11 +120,11 @@ export default function Footer() {
           © {new Date().getFullYear()} ANISHEELS Collection. All rights reserved.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4 font-body text-xs text-white/60">
-          <Link to="/shop" className="transition-colors hover:text-gold">
+          <Link to="/info/privacy" className="transition-colors hover:text-gold">
             Privacy Policy
           </Link>
           <span className="text-white/30">·</span>
-          <Link to="/shop" className="transition-colors hover:text-gold">
+          <Link to="/info/terms" className="transition-colors hover:text-gold">
             Terms
           </Link>
           <span className="text-white/30">·</span>

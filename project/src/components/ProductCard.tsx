@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Heart, Eye, ShoppingBag, Star, Check } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { Product } from '../data/store';
 import { useCart } from '../context/CartContext';
 import { useQuickView } from '../context/QuickViewContext';
+import { useWishlist } from '../context/WishlistContext';
 
 const badgeStyles: Record<string, string> = {
   'Best Seller': 'bg-mint-dark text-white',
@@ -18,10 +20,11 @@ type Props = {
 };
 
 export default function ProductCard({ product, index = 0 }: Props) {
-  const [wished, setWished] = useState(false);
   const [added, setAdded] = useState(false);
   const { add } = useCart();
   const { open } = useQuickView();
+  const { has, toggle } = useWishlist();
+  const wished = has(product.id);
 
   const handleAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -75,9 +78,9 @@ export default function ProductCard({ product, index = 0 }: Props) {
         {/* Wishlist */}
         <button
           type="button"
-          onClick={() => setWished((w) => !w)}
+          onClick={() => toggle(product.id)}
           aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'}
-          className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/85 text-mint-dark shadow-soft backdrop-blur transition-all hover:scale-110 hover:bg-white"
+          className="absolute right-4 top-4 z-20 grid h-10 w-10 place-items-center rounded-full bg-white/85 text-mint-dark shadow-soft backdrop-blur transition-all hover:scale-110 hover:bg-white"
         >
           <Heart
             size={18}
@@ -87,7 +90,7 @@ export default function ProductCard({ product, index = 0 }: Props) {
         </button>
 
         {/* Quick view */}
-        <div className="absolute inset-x-4 bottom-4 translate-y-6 opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100">
+        <div className="absolute inset-x-4 bottom-4 z-20 translate-y-6 opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100">
           <button
             type="button"
             onClick={() => open(product)}
@@ -141,7 +144,7 @@ export default function ProductCard({ product, index = 0 }: Props) {
         <button
           type="button"
           onClick={handleAdd}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-mint-light py-3 font-btn text-[11px] font-semibold uppercase tracking-[0.18em] text-mint-dark transition-all hover:bg-mint-dark hover:text-white"
+          className="relative z-20 mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-mint-light py-3 font-btn text-[11px] font-semibold uppercase tracking-[0.18em] text-mint-dark transition-all hover:bg-mint-dark hover:text-white"
         >
           {added ? (
             <>
@@ -154,6 +157,12 @@ export default function ProductCard({ product, index = 0 }: Props) {
           )}
         </button>
       </div>
+
+      <Link
+        to={`/product/${product.id}`}
+        aria-label={`View ${product.name}`}
+        className="absolute inset-0 z-10"
+      />
     </motion.article>
   );
 }

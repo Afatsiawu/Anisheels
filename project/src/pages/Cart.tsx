@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -15,15 +15,23 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { validatePromo, type PromoCode } from '../lib/promo';
+import { calculateTotals, loadPromo, savePromo, validatePromo, type PromoCode } from '../lib/promo';
 
 export default function Cart() {
   const { items, remove, setQty, subtotal, clear } = useCart();
   const navigate = useNavigate();
 
-  const [promoInput, setPromoInput] = useState('');
-  const [promo, setPromo] = useState<PromoCode | null>(null);
+  const [promoInput, setPromoInput] = useState(() => loadPromo()?.code ?? '');
+  const [promo, setPromo] = useState<PromoCode | null>(() => loadPromo());
   const [promoError, setPromoError] = useState('');
+
+  useEffect(() => {
+    if (items.length === 0 && promo) {
+      setPromo(null);
+      setPromoInput('');
+      savePromo(null);
+    }
+  }, [items.length, promo]);
 
   const applyPromo = () => {
     const code = promoInput.trim();
@@ -32,25 +40,22 @@ export default function Cart() {
     if (!found) {
       setPromoError("That code isn't valid.");
       setPromo(null);
+      savePromo(null);
       return;
     }
     setPromoError('');
     setPromo(found);
+    savePromo(found);
   };
 
   const removePromo = () => {
     setPromo(null);
     setPromoInput('');
     setPromoError('');
+    savePromo(null);
   };
 
-  const discount = promo
-    ? promo.type === 'percent'
-      ? (subtotal * promo.value) / 100
-      : Math.min(promo.value, subtotal)
-    : 0;
-  const shipping = subtotal >= 300 || subtotal === 0 ? 0 : 30;
-  const total = Math.max(0, subtotal - discount + shipping);
+  const { discount, shippingCost: shipping, total } = calculateTotals(subtotal, promo);
 
   if (items.length === 0) {
     return (
@@ -306,7 +311,7 @@ export default function Cart() {
 
             <button
               type="button"
-              onClick={() => navigate('/checkout')}
+              onClick={() => navigate('/checkout', { state: { promo } })}
               className="btn-gold mt-6 w-full"
             >
               Proceed to Checkout <ArrowRight size={16} strokeWidth={2.2} />

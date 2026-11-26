@@ -27,9 +27,9 @@ export async function updateOrderStatus(
   orderId: string,
   status: string
 ): Promise<void> {
-  const { error } = await supabase
-    .from('orders')
-    .update({ status })
-    .eq('id', orderId);
+  const { error } = await supabase.rpc('update_order_status', {
+    p_order_id: orderId,
+    p_status: status,
+  });
   if (error) throw error;
 }

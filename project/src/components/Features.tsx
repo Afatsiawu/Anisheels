@@ -18,7 +18,7 @@ const iconMap = {
 
 export default function Features() {
   return (
-    <section className="relative z-10 -mt-10 bg-cream pb-4">
+    <section id="services" className="relative z-10 -mt-10 scroll-mt-28 bg-cream pb-4">
       <div className="container-luxe">
         <div className="grid grid-cols-2 gap-3 rounded-4xl bg-white p-4 shadow-luxe sm:gap-4 sm:p-6 md:grid-cols-3 lg:grid-cols-5">
           {features.map((f, i) => {

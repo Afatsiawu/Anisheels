@@ -4,8 +4,12 @@ import { createClient } from '@supabase/supabase-js';
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+const SUPABASE_URL =
+  process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_ANON_KEY =
+  process.env.SUPABASE_ANON_KEY ??
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const SITE_URL = process.env.SITE_URL || 'https://anisheels.onrender.com';
 
 if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
@@ -30,7 +34,7 @@ app.get('/product/:id', async (req, res) => {
   const productId = Number(req.params.id);
   const destination = `${SITE_URL}/product/${productId}`;
 
-  if (!productId || Number.isNaN(productId)) {
+  if (!Number.isInteger(productId) || productId <= 0) {
     return res.status(400).send('Invalid product id');
   }
 

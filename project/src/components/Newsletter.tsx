@@ -79,7 +79,7 @@ export default function Newsletter() {
               >
                 {done ? (
                   <>
-                    <Check size={16} strokeWidth={2.2} /> Subscribed
+                    <Check size={16} strokeWidth={2.2} /> Demo received
                   </>
                 ) : (
                   'Subscribe'
@@ -87,7 +87,7 @@ export default function Newsletter() {
               </button>
             </form>
             <p className="mt-4 font-body text-[11px] text-white/50">
-              No spam, only elegance. Unsubscribe anytime.
+              Demo signup only — no email is sent or stored.
             </p>
           </div>
         </motion.div>

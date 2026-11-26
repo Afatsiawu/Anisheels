@@ -210,7 +210,7 @@ export default function ProductPage() {
               <button
                 type="button"
                 aria-label="Increase quantity"
-                onClick={() => setQty((q) => q + 1)}
+                onClick={() => setQty((q) => Math.min(99, q + 1))}
                 className="grid h-8 w-8 place-items-center rounded-full bg-mint-light text-mint-dark transition hover:bg-mint hover:text-white"
               >
                 <Plus size={14} strokeWidth={2} />

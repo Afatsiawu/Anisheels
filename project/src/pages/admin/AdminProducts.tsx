@@ -20,7 +20,10 @@ import {
   type ProductRow,
 } from '../../lib/products';
 
-const OG_SERVER_URL = 'https://server-ha3v.onrender.com';
+const OG_SERVER_URL =
+  import.meta.env.VITE_OG_SERVER_URL ??
+  import.meta.env.NEXT_PUBLIC_OG_SERVER_URL ??
+  'https://server-ha3v.onrender.com';
 
 function shareLinkFor(id: number) {
   return `${OG_SERVER_URL}/product/${id}`;

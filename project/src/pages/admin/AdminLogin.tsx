@@ -12,7 +12,7 @@ export default function AdminLogin() {
   const location = useLocation();
   const from = (location.state as LocationState)?.from ?? '/admin';
 
-  const [email, setEmail] = useState('admin@anisheels.com');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
@@ -168,15 +168,6 @@ export default function AdminLogin() {
               )}
             </button>
           </form>
-
-          <div className="mt-6 rounded-2xl bg-mint-light/60 px-4 py-3">
-            <p className="font-btn text-[10px] uppercase tracking-[0.16em] text-mint-dark">
-              Demo credentials
-            </p>
-            <p className="mt-1 font-body text-xs text-mint-dark/80">
-              admin@anisheels.com · anisheels2026
-            </p>
-          </div>
         </motion.div>
       </div>
     </div>

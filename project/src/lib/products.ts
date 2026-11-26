@@ -1,4 +1,10 @@
 import { supabase } from './supabase';
+import {
+  bestSellers as staticBestSellers,
+  newArrivals as staticNewArrivals,
+  products as staticProducts,
+  type Product,
+} from '../data/store';
 
 // Product row as stored in the `products` table
 export type ProductRow = {
@@ -51,7 +57,29 @@ function toStore(p: ProductRow): StoreProduct {
   };
 }
 
-// Add this function to your existing lib/products.ts (anywhere after toStore is defined)
+function staticProductById(id: number): StoreProduct | null {
+  const product = [...staticProducts, ...staticBestSellers, ...staticNewArrivals].find(
+    (p) => p.id === id
+  );
+  if (!product) return null;
+  return fromStaticProduct(product);
+}
+
+function fromStaticProduct(p: Product): StoreProduct {
+  return {
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    price: p.price,
+    oldPrice: p.oldPrice,
+    rating: p.rating,
+    reviews: p.reviews,
+    badge: p.badge,
+    discount: p.discount,
+    image: p.image,
+    hoverImage: p.hoverImage,
+  };
+}
 
 export async function fetchProductById(id: number): Promise<StoreProduct | null> {
   const { data, error } = await supabase
@@ -61,9 +89,8 @@ export async function fetchProductById(id: number): Promise<StoreProduct | null>
     .eq('is_active', true)
     .maybeSingle();
 
-  if (error) throw error;
-  if (!data) return null;
-  return toStore(data as ProductRow);
+  if (error) return staticProductById(id);
+  return data ? toStore(data as ProductRow) : null;
 }
 
 // Fetch all active products for the storefront

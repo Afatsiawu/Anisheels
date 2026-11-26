@@ -34,12 +34,36 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null);
 const STORAGE_KEY = 'anisheels-cart';
 
+function isCartItem(value: unknown): value is CartItem {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<CartItem>;
+  return (
+    typeof item.id === 'number' &&
+    Number.isInteger(item.id) &&
+    item.id > 0 &&
+    typeof item.name === 'string' &&
+    typeof item.price === 'number' &&
+    Number.isFinite(item.price) &&
+    item.price >= 0 &&
+    typeof item.image === 'string' &&
+    typeof item.category === 'string' &&
+    typeof item.size === 'string' &&
+    typeof item.quantity === 'number' &&
+    Number.isInteger(item.quantity) &&
+    item.quantity > 0
+  );
+}
+
 function load(): CartItem[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isCartItem).map((item) => ({
+      ...item,
+      quantity: Math.min(99, item.quantity),
+    }));
   } catch {
     return [];
   }
@@ -66,11 +90,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [isOpen]);
 
   const add: CartContextValue['add'] = (product, size = '38', quantity = 1) => {
+    const safeQuantity = Math.min(99, Math.max(1, Math.floor(quantity)));
     setItems((prev) => {
       const idx = prev.findIndex((i) => i.id === product.id && i.size === size);
       if (idx >= 0) {
         const next = [...prev];
-        next[idx] = { ...next[idx], quantity: next[idx].quantity + quantity };
+        next[idx] = {
+          ...next[idx],
+          quantity: Math.min(99, next[idx].quantity + safeQuantity),
+        };
         return next;
       }
       return [
@@ -82,7 +110,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           image: product.image,
           category: product.category,
           size,
-          quantity,
+          quantity: safeQuantity,
         },
       ];
     });
@@ -98,7 +126,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       prev
         .map((i) =>
           i.id === id && i.size === size
-            ? { ...i, quantity: Math.max(0, quantity) }
+            ? { ...i, quantity: Math.min(99, Math.max(0, Math.floor(quantity))) }
             : i
         )
         .filter((i) => i.quantity > 0)
