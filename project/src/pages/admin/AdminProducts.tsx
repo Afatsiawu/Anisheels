@@ -20,13 +20,14 @@ import {
   type ProductRow,
 } from '../../lib/products';
 
-const OG_SERVER_URL =
+const OG_SERVER_URL = (
   import.meta.env.VITE_OG_SERVER_URL ??
   import.meta.env.NEXT_PUBLIC_OG_SERVER_URL ??
-  'https://server-ha3v.onrender.com';
+  ''
+).replace(/\/+$/, '');
 
 function shareLinkFor(id: number) {
-  return `${OG_SERVER_URL}/product/${id}`;
+  return `${OG_SERVER_URL || window.location.origin}/product/${id}`;
 }
 
 export default function AdminProducts() {
@@ -66,6 +67,12 @@ export default function AdminProducts() {
   };
 
   const handleShare = async (id: number) => {
+    const product = products.find((item) => item.id === id);
+    if (!product?.is_active) {
+      window.alert('Activate this product before sharing its public link.');
+      return;
+    }
+
     const link = shareLinkFor(id);
     try {
       await navigator.clipboard.writeText(link);
