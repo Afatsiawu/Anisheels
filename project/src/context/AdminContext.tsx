@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase';
 type AdminContextValue = {
   user: User | null;
   session: Session | null;
+  isAdmin: boolean;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -21,24 +22,44 @@ const AdminContext = createContext<AdminContextValue | null>(null);
 
 export function AdminProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Get initial session synchronously to avoid a flash of the login screen
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
+    let active = true;
+    let requestId = 0;
 
-    // onAuthStateChange fires synchronously during event processing.
-    // Wrap async work in an IIFE to avoid deadlocking the callback.
+    const establishSession = async (newSession: Session | null) => {
+      const currentRequest = ++requestId;
+      if (!active) return;
+      setSession(newSession);
+
+      if (!newSession) {
+        setIsAdmin(false);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const { data, error } = await supabase.rpc('is_admin');
+        if (!active || currentRequest !== requestId) return;
+        setIsAdmin(!error && data === true);
+      } catch {
+        if (active && currentRequest === requestId) setIsAdmin(false);
+      } finally {
+        if (active && currentRequest === requestId) setLoading(false);
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => establishSession(data.session));
+
     const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      (async () => {
-        setSession(newSession);
-      })();
+      void establishSession(newSession);
     });
 
     return () => {
+      active = false;
       sub.subscription.unsubscribe();
     };
   }, []);
@@ -47,6 +68,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     () => ({
       user: session?.user ?? null,
       session,
+      isAdmin,
       loading,
       signIn: async (email, password) => {
         const { error } = await supabase.auth.signInWithPassword({
@@ -58,9 +80,11 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         await supabase.auth.signOut();
         setSession(null);
+        setIsAdmin(false);
+        setLoading(false);
       },
     }),
-    [session, loading]
+    [session, isAdmin, loading]
   );
 
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -98,6 +98,22 @@ export default function ProductForm({ mode }: { mode: 'create' | 'edit' }) {
   const [loaded, setLoaded] = useState(mode === 'create');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingHover, setUploadingHover] = useState(false);
+  const [previews, setPreviews] = useState<
+    Partial<Record<'image' | 'hover_image', string>>
+  >({});
+  const [previewError, setPreviewError] = useState('');
+  const localPreviewUrls = useRef<
+    Partial<Record<'image' | 'hover_image', string>>
+  >({});
+
+  useEffect(() => {
+    const previewUrls = localPreviewUrls;
+    return () => {
+      Object.values(previewUrls.current).forEach((url) => {
+        if (url) URL.revokeObjectURL(url);
+      });
+    };
+  }, []);
 
   useEffect(() => {
     if (mode !== 'edit') return;
@@ -124,18 +140,43 @@ export default function ProductForm({ mode }: { mode: 'create' | 'edit' }) {
     };
   }, [mode, id]);
 
+  const clearPreview = (field: 'image' | 'hover_image') => {
+    const localUrl = localPreviewUrls.current[field];
+    if (localUrl) {
+      URL.revokeObjectURL(localUrl);
+      delete localPreviewUrls.current[field];
+    }
+    setPreviews((current) => ({ ...current, [field]: undefined }));
+  };
+
   const update = (field: keyof FormState, value: string | boolean) => {
+    if (field === 'image' || field === 'hover_image') clearPreview(field);
     setForm((f) => ({ ...f, [field]: value }));
     if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }));
   };
 
   const uploadImage = async (file: File, field: 'image' | 'hover_image') => {
+    if (!file.type.startsWith('image/')) {
+      setError('Choose a valid image file.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Image must be 5 MB or smaller.');
+      return;
+    }
+
     const setUploading = field === 'image' ? setUploadingImage : setUploadingHover;
+    const localUrl = URL.createObjectURL(file);
+    const previousUrl = localPreviewUrls.current[field];
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
+    localPreviewUrls.current[field] = localUrl;
+    setPreviews((current) => ({ ...current, [field]: localUrl }));
+    setPreviewError('');
     setUploading(true);
     setError('');
 
     try {
-      const fileExt = file.name.split('.').pop();
+      const fileExt = file.name.split('.').pop() || 'jpg';
       const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`;
       const filePath = `products/${fileName}`;
 
@@ -151,8 +192,11 @@ export default function ProductForm({ mode }: { mode: 'create' | 'edit' }) {
 
       update(field, data.publicUrl);
     } catch (err) {
+      const message = err instanceof Error ? err.message : 'Upload failed.';
       setError(
-        err instanceof Error ? `Upload failed: ${err.message}` : 'Upload failed.'
+        message.toLowerCase().includes('row-level security')
+          ? 'Upload failed: this account is not authorized for product image uploads.'
+          : `Upload failed: ${message}`
       );
     } finally {
       setUploading(false);
@@ -176,6 +220,10 @@ export default function ProductForm({ mode }: { mode: 'create' | 'edit' }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (uploadingImage || uploadingHover) {
+      setError('Wait for the image uploads to finish before saving.');
+      return;
+    }
     if (!validate()) return;
 
     setSaving(true);
@@ -221,6 +269,9 @@ export default function ProductForm({ mode }: { mode: 'create' | 'edit' }) {
       errors[field] ? 'border-red-400' : 'border-mint/30'
     }`;
 
+  const primaryPreview = previews.image || form.image;
+  const hoverPreview = previews.hover_image || form.hover_image;
+
   return (
     <div className="mx-auto max-w-3xl">
       <Link
@@ -254,14 +305,17 @@ export default function ProductForm({ mode }: { mode: 'create' | 'edit' }) {
         <div className="sm:col-span-2">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-[200px_1fr]">
             <div className="aspect-[4/5] overflow-hidden rounded-2xl bg-fog shadow-soft">
-              {form.image ? (
+              {primaryPreview ? (
                 <img
-                  src={form.image}
+                  src={primaryPreview}
                   alt="Preview"
                   className="h-full w-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = 'none';
-                  }}
+                  onLoad={() => setPreviewError('')}
+                  onError={() =>
+                    setPreviewError(
+                      'Preview could not be loaded. Check the image URL or storage setup.'
+                    )
+                  }
                 />
               ) : (
                 <div className="grid h-full place-items-center font-body text-xs text-ink/40">
@@ -269,6 +323,11 @@ export default function ProductForm({ mode }: { mode: 'create' | 'edit' }) {
                 </div>
               )}
             </div>
+            {previewError && (
+              <p className="mt-2 font-body text-xs text-red-500 sm:col-span-2">
+                {previewError}
+              </p>
+            )}
             <div className="flex flex-col gap-4">
               <div>
                 <label className="mb-1.5 block font-btn text-[11px] uppercase tracking-[0.16em] text-ink/60">
@@ -284,7 +343,8 @@ export default function ProductForm({ mode }: { mode: 'create' | 'edit' }) {
                     disabled={uploadingImage}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
-                      if (file) uploadImage(file, 'image');
+                      e.target.value = '';
+                      if (file) void uploadImage(file, 'image');
                     }}
                   />
                 </label>
@@ -313,7 +373,8 @@ export default function ProductForm({ mode }: { mode: 'create' | 'edit' }) {
                     disabled={uploadingHover}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
-                      if (file) uploadImage(file, 'hover_image');
+                      e.target.value = '';
+                      if (file) void uploadImage(file, 'hover_image');
                     }}
                   />
                 </label>
@@ -324,6 +385,19 @@ export default function ProductForm({ mode }: { mode: 'create' | 'edit' }) {
                   className={`${inputClass('hover_image')} mt-2`}
                   placeholder="or paste an image URL"
                 />
+                {hoverPreview && (
+                  <img
+                    src={hoverPreview}
+                    alt="Hover preview"
+                    className="mt-2 h-20 w-20 rounded-xl object-cover"
+                    onLoad={(e) => {
+                      e.currentTarget.style.display = '';
+                    }}
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -495,7 +569,7 @@ export default function ProductForm({ mode }: { mode: 'create' | 'edit' }) {
         <div className="sm:col-span-2 flex gap-3">
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || uploadingImage || uploadingHover}
             className="btn-primary disabled:cursor-not-allowed disabled:opacity-70"
           >
             {saving ? (
